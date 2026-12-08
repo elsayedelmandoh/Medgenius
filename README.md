@@ -1,3 +1,7 @@
+# Medgenius
+
+**Live demo:** https://elsayedelmandoh-medgenius.hf.space
+
 ## AI Features
 - **AI Detection Rays**: A classification ray that can determine if a condition is positive or negative, then apply detection accordingly.
 - **Artificial Intelligence Chatbot**: A conversational agent for interacting with users, offering guidance on medications and medical specializations based on their symptoms.
