@@ -7,7 +7,7 @@
 `app.py` is a working entry point for the project:
 
 - **Lab test analyzer** - the rule-based analyzer from `analyzes.py`, unchanged: it compares a measured value against the reference range for that test and reports whether it falls inside it. No model involved.
-- **MRI page** - classifies an uploaded brain MRI slice into glioma, meningioma, no tumour or pituitary, with probabilities. The classification uses [`Purino/mobilenetv2-brain-mri-tumor-256`](https://huggingface.co/Purino/mobilenetv2-brain-mri-tumor-256) from the Hugging Face Hub: a torchvision MobileNetV2 fine-tuned on a four-class brain MRI dataset, whose model card reports 96.4% accuracy on its own held-out split.
+- **MRI page** - classifies an uploaded brain MRI slice into glioma, meningioma, no tumour or pituitary, with probabilities. The classification uses [`Purino/mobilenetv2-brain-mri-tumor-256`](https://huggingface.co/Purino/mobilenetv2-brain-mri-tumor-256) from the Hugging Face Hub: a torchvision MobileNetV2 fine-tuned on a four-class brain MRI dataset, whose model card reports 96.4% accuracy on its own held-out split. The checkpoint ships in `model/` as ONNX, exported from the published weights for CPU inference.
 
 A demo for this project page, not a diagnosis.
 

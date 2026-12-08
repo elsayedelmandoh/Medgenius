@@ -167,8 +167,8 @@ with tab_mri:
     st.markdown(
         f"**Model.** [`{mri_model.MODEL_ID}`]({mri_model.MODEL_URL}) — a torchvision MobileNetV2 "
         "fine-tuned on a four-class brain MRI dataset (glioma, meningioma, no tumour, pituitary). "
-        "Its model card reports 96.4% accuracy on its own held-out split. The weights are downloaded "
-        "from the Hugging Face Hub when this page first runs."
+        "Its model card reports 96.4% accuracy on its own held-out split. The checkpoint ships with this "
+        "app as ONNX for CPU inference, exported from the published weights."
     )
     st.markdown(
         "**Not part of this page.** The bounding-box detection stage: `classification_detection_mri.py` "
