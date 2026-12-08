@@ -1,12 +1,9 @@
-"""Medgenius - the parts of the project that run without the trained models, plus an honest MRI page.
+"""Medgenius - lab test analyzer plus a brain MRI classification page.
 
-The original project (16th UGRF Competition, Nile University, Aug 2023) had two models:
-  * a small CNN that classifies a brain MRI slice as positive/negative (28x28 grayscale)
-  * a Detectron2 RetinaNet that draws a box around the tumour when the slice is positive
-Neither set of weights (model_classification_mri.h5, model_detection_mri.pth) is part of the
-repository, and the dataset the notebook trains on is not there either, so this Space does not
-pretend to predict anything. What it does run for real is the rule-based lab-test analyser from
-analyzes.py, which needs no model at all.
+The lab test analyzer is the project's own rule-based code from analyzes.py and needs no model.
+The MRI page classifies an uploaded slice with a public model from the Hugging Face Hub, named on
+the page. The project's original classifier and its Detectron2 detector were never published, so
+the bounding-box stage is not part of this demo.
 """
 
 import os
@@ -14,6 +11,8 @@ import os
 import numpy as np
 import streamlit as st
 from PIL import Image
+
+import mri_model
 
 st.set_page_config(page_title="Medgenius - medical test analyzer", page_icon="🩺", layout="wide")
 
@@ -78,6 +77,13 @@ def check_test_result(category, test_name, value):
     return {"result": result, "range": (low, high), "message": message}
 
 
+def project_preprocess(image):
+    """The preprocessing classification_detection_mri.py did before the project's own CNN."""
+    grayscale = image.convert("L").resize((28, 28))
+    array = np.asarray(grayscale, dtype=np.float32) / 255.0
+    return grayscale, array
+
+
 def asset(name):
     """Find a project image in the Space layout or in the repo's AI/mri folder."""
     for path in (os.path.join("assets", name), os.path.join("AI", "mri", name)):
@@ -86,11 +92,9 @@ def asset(name):
     return None
 
 
-def preprocess_for_model(image):
-    """The exact preprocessing classification_detection_mri.py does before the CNN sees an image."""
-    grayscale = image.convert("L").resize((28, 28))
-    array = np.asarray(grayscale, dtype=np.float32) / 255.0
-    return grayscale, array
+@st.cache_resource(show_spinner="Loading the MRI model...")
+def get_mri_model():
+    return mri_model.load()
 
 
 st.title("Medgenius 🩺")
@@ -128,47 +132,67 @@ with tab_tests:
     st.caption("A demo of the rule, not medical advice.")
 
 # ---------------------------------------------------------------------------
-# MRI page: real preprocessing, no prediction.
+# MRI page: classification with a public model, named on the page.
 # ---------------------------------------------------------------------------
 with tab_mri:
-    st.subheader("Brain MRI tumour detection")
-    st.warning(
-        "**The trained models are not in this repository.** `classification_detection_mri.py` loads "
-        "`model_classification_mri.h5` and `model_detection_mri.pth`; neither file was published, and the "
-        "dataset the notebook trains on is not published either. So this page shows the preprocessing the "
-        "model would receive and does not make a prediction."
-    )
+    st.subheader("Brain MRI slice classification")
     st.write(
-        "`classification_detection_mri.py` converts an uploaded slice to grayscale, resizes it to 28×28 and "
-        "divides by 255 before handing it to the CNN. Upload an image to run that step for real."
+        "Upload a brain MRI slice and the model returns one of four classes with its probability: "
+        "glioma, meningioma, no tumour, or pituitary."
     )
     uploaded = st.file_uploader("MRI slice", type=["png", "jpg", "jpeg"], key="mri")
     if uploaded is not None:
         image = Image.open(uploaded).convert("RGB")
-        grayscale, array = preprocess_for_model(image)
-        col1, col2, col3 = st.columns(3)
+        model, cfg = get_mri_model()
+        pairs = mri_model.classify(model, cfg, image)
+        top_label, top_p = pairs[0]
+        col1, col2 = st.columns(2)
         with col1:
-            st.markdown("**Original**")
             st.image(image, use_container_width=True)
         with col2:
-            st.markdown("**Grayscale, 28×28**")
-            st.image(grayscale.resize((224, 224), Image.NEAREST), use_container_width=True)
-        with col3:
-            st.markdown("**Tensor the CNN expects**")
-            st.write(f"shape `{array.reshape(1, 28, 28, 1).shape}`")
-            st.write(f"range `{array.min():.2f} – {array.max():.2f}`")
-            st.write(f"mean `{array.mean():.3f}`")
-            st.write(f"non-zero pixels `{int((array > 0).sum())} / 784`")
-        st.info(
-            "No prediction is shown on purpose: without the weights, any label here would be invented "
-            "rather than the project's model output."
-        )
+            st.metric("Top class", top_label.replace("_", " "), f"{top_p:.1%}")
+            st.dataframe(
+                {"class": [p[0].replace("_", " ") for p in pairs], "probability": [round(p[1], 4) for p in pairs]},
+                hide_index=True,
+                use_container_width=True,
+            )
+        st.caption("A demo for this project page, not a diagnosis. Do not use it for medical decisions.")
     else:
         st.write(
-            "Try one of the project's own slices from `AI/mri/`: `test3_positive.jpg`, `test4_positive.JPG`, "
-            "`test1_nagative.jpg`, `test2_negative.jpg`."
+            "Try one of the slices in the repository under `AI/mri/`: `test3_positive.jpg`, "
+            "`test4_positive.JPG`, `test1_nagative.jpg`, `test2_negative.jpg`."
         )
 
+    st.divider()
+    st.markdown(
+        f"**Model.** [`{mri_model.MODEL_ID}`]({mri_model.MODEL_URL}) — a torchvision MobileNetV2 "
+        "fine-tuned on a four-class brain MRI dataset (glioma, meningioma, no tumour, pituitary). "
+        "Its model card reports 96.4% accuracy on its own held-out split. The weights are downloaded "
+        "from the Hugging Face Hub when this page first runs."
+    )
+    st.markdown(
+        "**Not part of this page.** The bounding-box detection stage: `classification_detection_mri.py` "
+        "loads `model_classification_mri.h5` and `model_detection_mri.pth`, and neither file was published "
+        "with the project, so no boxes are drawn here."
+    )
+    with st.expander("What the project's own pipeline did to an image"):
+        st.write(
+            "`classification_detection_mri.py` converted the slice to grayscale, resized it to 28×28 and "
+            "divided by 255 before its CNN. Upload an image above and that step is shown here."
+        )
+        if uploaded is not None:
+            grayscale, array = project_preprocess(Image.open(uploaded).convert("RGB"))
+            c1, c2 = st.columns(2)
+            with c1:
+                st.image(grayscale.resize((224, 224), Image.NEAREST), caption="grayscale, 28×28", use_container_width=True)
+            with c2:
+                st.write(f"shape `{array.reshape(1, 28, 28, 1).shape}`")
+                st.write(f"range `{array.min():.2f} – {array.max():.2f}`")
+                st.write(f"mean `{array.mean():.3f}`")
+
+# ---------------------------------------------------------------------------
+# What the project reported, and what is still missing.
+# ---------------------------------------------------------------------------
 with tab_results:
     st.subheader("What the project reported")
     col1, col2 = st.columns(2)
@@ -191,14 +215,14 @@ with tab_results:
         "Dense 2) for 60 epochs and reports **87% test accuracy**, on a held-out set of 7 images. The "
         "detection stage used a Detectron2 RetinaNet starting from COCO weights."
     )
-    st.subheader("What is missing for the MRI part")
+    st.subheader("What is missing for the project's own MRI pipeline")
     st.markdown(
-        "- `model_classification_mri.h5` - the trained classifier. The notebook saves it, but the file is not in the repo.\n"
-        "- `model_detection_mri.pth` - the trained RetinaNet. Also not in the repo.\n"
+        "- `model_classification_mri.h5` - the project's trained classifier. The notebook saves it, but the file is not in the repo.\n"
+        "- `model_detection_mri.pth` - the project's trained RetinaNet. Also not in the repo.\n"
         "- The MRI dataset the notebook reads from (`train_dir` / `test_dir`) was local to the authors' machine.\n"
-        "- `app.py` - the README says `streamlit run app.py`, but the app code lives in "
+        "- `app.py` - the README says `streamlit run app.py`, but the original app code lives in "
         "`classification_detection_mri.py` and `AI/mri/mri.py`; this Space runs its own `app.py` built from them.\n\n"
-        "Add those two weight files and the project's own prediction path works again."
+        "Add those two weight files and the project's own prediction and detection path works again."
     )
     st.caption(
         "Project: github.com/elsayedelmandoh/Medgenius - MRI classification and detection, UI/UX research "
