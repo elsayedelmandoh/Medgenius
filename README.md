@@ -6,18 +6,20 @@
 
 `app.py` is a working entry point for the project:
 
-- **Lab test analyzer** - the rule-based analyzer from `analyzes.py`, unchanged: it compares a measured value against the reference range for that test and reports whether it falls inside it. This needs no model and runs today.
-- **MRI page** - shows the real preprocessing from `classification_detection_mri.py` (grayscale, resize to 28x28, divide by 255) on an uploaded slice, but makes **no prediction**.
+- **Lab test analyzer** - the rule-based analyzer from `analyzes.py`, unchanged: it compares a measured value against the reference range for that test and reports whether it falls inside it. No model involved.
+- **MRI page** - classifies an uploaded brain MRI slice into glioma, meningioma, no tumour or pituitary, with probabilities. The classification uses [`Purino/mobilenetv2-brain-mri-tumor-256`](https://huggingface.co/Purino/mobilenetv2-brain-mri-tumor-256) from the Hugging Face Hub: a torchvision MobileNetV2 fine-tuned on a four-class brain MRI dataset, whose model card reports 96.4% accuracy on its own held-out split.
 
-## What still needs the model files
+A demo for this project page, not a diagnosis.
 
-The MRI classifier and detector cannot run here because their weights were never published:
+## What still needs the project's own model files
 
-- `model_classification_mri.h5` - the CNN trained in `classification_mri.ipynb`. The notebook saves it, the file is not in the repo.
-- `model_detection_mri.pth` - the Detectron2 RetinaNet used for the detection boxes. Also not in the repo.
-- The dataset the notebook reads from (`train_dir` / `test_dir`) was local to the authors' machine, so the weights cannot be reproduced from this repo alone.
+The project's own classifier and its detector are not in this repository, so that part of the pipeline cannot run here:
 
-Drop those two files next to `app.py` and the project's own prediction path works again.
+- `model_classification_mri.h5` - the CNN trained in `classification_mri.ipynb`. The notebook saves it, but the file was never published.
+- `model_detection_mri.pth` - the Detectron2 RetinaNet behind the bounding boxes. Also not published.
+- The dataset the notebook reads from (`train_dir` / `test_dir`) was local to the authors' machine.
+
+The MRI page therefore does classification only; no bounding boxes are drawn.
 
 ## How to run locally
 
@@ -26,7 +28,7 @@ pip install -r requirements-space.txt
 streamlit run app.py
 ```
 
-Run it from the repository root so the images in `AI/mri/` resolve. The original `requirements.txt` stays as the record of the full MRI app: it pins `tensorflow==2.6.0` and `detectron2==0.5.1`, which need Python 3.9 and a compiled detectron2, so the demo app deliberately uses `requirements-space.txt` instead.
+Run it from the repository root so the images in `AI/mri/` resolve. `requirements-space.txt` pulls the CPU build of torch, which the MRI page needs. The original `requirements.txt` stays as the record of the full MRI app (`tensorflow==2.6.0`, `detectron2==0.5.1`, Python 3.9 and a compiled detectron2).
 
 ## AI Features
 - **AI Detection Rays**: A classification ray that can determine if a condition is positive or negative, then apply detection accordingly.
