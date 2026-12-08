@@ -2,6 +2,32 @@
 
 **Live demo:** https://elsayedelmandoh-medgenius.hf.space
 
+## What runs in the live demo
+
+`app.py` is a working entry point for the project:
+
+- **Lab test analyzer** - the rule-based analyzer from `analyzes.py`, unchanged: it compares a measured value against the reference range for that test and reports whether it falls inside it. This needs no model and runs today.
+- **MRI page** - shows the real preprocessing from `classification_detection_mri.py` (grayscale, resize to 28x28, divide by 255) on an uploaded slice, but makes **no prediction**.
+
+## What still needs the model files
+
+The MRI classifier and detector cannot run here because their weights were never published:
+
+- `model_classification_mri.h5` - the CNN trained in `classification_mri.ipynb`. The notebook saves it, the file is not in the repo.
+- `model_detection_mri.pth` - the Detectron2 RetinaNet used for the detection boxes. Also not in the repo.
+- The dataset the notebook reads from (`train_dir` / `test_dir`) was local to the authors' machine, so the weights cannot be reproduced from this repo alone.
+
+Drop those two files next to `app.py` and the project's own prediction path works again.
+
+## How to run locally
+
+```bash
+pip install -r requirements-space.txt
+streamlit run app.py
+```
+
+Run it from the repository root so the images in `AI/mri/` resolve. The original `requirements.txt` stays as the record of the full MRI app: it pins `tensorflow==2.6.0` and `detectron2==0.5.1`, which need Python 3.9 and a compiled detectron2, so the demo app deliberately uses `requirements-space.txt` instead.
+
 ## AI Features
 - **AI Detection Rays**: A classification ray that can determine if a condition is positive or negative, then apply detection accordingly.
 - **Artificial Intelligence Chatbot**: A conversational agent for interacting with users, offering guidance on medications and medical specializations based on their symptoms.
